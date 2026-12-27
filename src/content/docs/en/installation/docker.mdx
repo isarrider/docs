@@ -16,9 +16,8 @@ This guide assumes basic experience with Docker.
 
 If you haven't worked with Docker before and are looking for an easy way, we recommend a dedicated device instead, e.g. a Raspberry Pi with the [ready-made image](/en/installation/linux-image).
 
-If your devices are not accessible via network (e.g. RS485 adapters) you should choose a direct installation without Docker, e.g. under [Linux](/en/installation/linux).
-There are technical solutions to implement this with Docker.
-However, these are not covered here.
+If your devices are not accessible via network (e.g. RS485 adapters), a direct installation without Docker is easier, e.g. under [Linux](/en/installation/linux).
+On a Linux host you can also pass [USB adapters](#usb) to the container.
 :::
 
 ## Network Mode \{#network\}
@@ -188,6 +187,48 @@ With host networking these ports are available on the host directly.
 | 5353      | 5353/udp       | mDNS                   | no       |
 | 4712      | 4712/tcp       | EEBUS                  | no       |
 | 8899      | 8899/udp       | Modbus UDP             | no       |
+
+## USB Adapters \{#usb\}
+
+On a Linux host you can pass a USB adapter to the container, e.g. an RS485 adapter for a charger or meter.
+List the connected adapters on the host:
+
+```sh
+ls -l /dev/serial/by-id/
+```
+
+The names in this list stay the same after a restart, while `/dev/ttyUSB0` or `/dev/ttyACM0` can change if you use several adapters.
+Use the full name from the list on the left side and a short name for the container on the right side:
+
+<Tabs>
+  <TabItem label="Docker Compose">
+
+```yaml
+services:
+  evcc:
+    devices:
+      - /dev/serial/by-id/usb-YOUR_ADAPTER:/dev/ttyUSB0
+```
+
+  </TabItem>
+  <TabItem label="Docker CLI">
+
+Add this option to the `docker run` command:
+
+```sh
+--device /dev/serial/by-id/usb-YOUR_ADAPTER:/dev/ttyUSB0
+```
+
+  </TabItem>
+</Tabs>
+
+When you add the device in the web interface, enter the name on the right side, e.g. `/dev/ttyUSB0`.
+The adapter must be plugged in before the container starts.
+Recreate the container if you connect it to a different host or replace it.
+
+If you [run the container without root](#non-root), the user also needs access to the adapter.
+The command `stat -L -c %g /dev/serial/by-id/usb-YOUR_ADAPTER` shows the ID of its group on the host, often `20`.
+Add this ID with `group_add` in Docker Compose or `--group-add` in the Docker CLI.
 
 ## Run Without Root \{#non-root\}
 
