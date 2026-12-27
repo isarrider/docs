@@ -230,6 +230,62 @@ If you [run the container without root](#non-root), the user also needs access t
 The command `stat -L -c %g /dev/serial/by-id/usb-YOUR_ADAPTER` shows the ID of its group on the host, often `20`.
 Add this ID with `group_add` in Docker Compose or `--group-add` in the Docker CLI.
 
+### Adapters With the Same Name \{#usb-port\}
+
+Many inexpensive adapters have no serial number, e.g. those with a CH340 chip.
+If you use several of them, they share one name and only one of them is listed under `/dev/serial/by-id/`.
+In this case use the USB port the adapter is plugged into:
+
+```sh
+ls -l /dev/serial/by-path/
+```
+
+These names stay the same as long as you don't plug the adapter into a different port.
+They contain colons, so Docker needs a different notation:
+
+<Tabs>
+  <TabItem label="Docker Compose">
+
+```yaml
+services:
+  evcc:
+    devices:
+      - source: /dev/serial/by-path/YOUR_PORT
+        target: /dev/ttyUSB0
+        permissions: rw
+```
+
+  </TabItem>
+  <TabItem label="Docker CLI">
+
+The `docker run` command doesn't accept names with colons.
+Create your own name with a udev rule on the host instead.
+This command shows the port of an adapter:
+
+```sh
+udevadm info -q property -n /dev/ttyUSB0 | grep ID_PATH=
+```
+
+Enter the value in the file `/etc/udev/rules.d/99-evcc.rules`, with one line per adapter:
+
+```txt
+SUBSYSTEM=="tty", ENV{ID_PATH}=="YOUR_PORT", SYMLINK+="evcc-charger"
+```
+
+Load the rule and use the new name:
+
+```sh
+sudo udevadm control --reload
+sudo udevadm trigger --subsystem-match=tty
+```
+
+```sh
+--device /dev/evcc-charger:/dev/ttyUSB0
+```
+
+  </TabItem>
+</Tabs>
+
 ## Run Without Root \{#non-root\}
 
 By default, evcc runs as root inside the container.
